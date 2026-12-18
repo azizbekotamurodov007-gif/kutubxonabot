@@ -1,12 +1,14 @@
 import asyncio
 import os
+import shutil
 import sqlite3
 from aiogram import Bot, Dispatcher, F
 from aiogram.filters import CommandStart
 from aiogram.types import KeyboardButton, Message, ReplyKeyboardMarkup
 
-TOKEN = os.getenv("BOT_TOKEN", "9022337751:AAHoSmPuAaT3OHdTBx1_NGarU6y4hNPFyYo")
-DB_NAME = "kutubxona.db"
+TOKEN = os.getenv("BOT_TOKEN")
+DEFAULT_DB = "kutubxona.db"
+DB_NAME = os.getenv("DB_PATH", "/data/kutubxona.db")
 
 ADMIN_IDS: set[int] = {7700158256}
 
@@ -43,6 +45,14 @@ def build_other_menu(user_id: int | None) -> ReplyKeyboardMarkup:
     return ReplyKeyboardMarkup(keyboard=rows, resize_keyboard=True)
 
 
+def ensure_db_file() -> None:
+    db_dir = os.path.dirname(DB_NAME)
+    if db_dir:
+        os.makedirs(db_dir, exist_ok=True)
+    if not os.path.exists(DB_NAME) and os.path.exists(DEFAULT_DB):
+        shutil.copy2(DEFAULT_DB, DB_NAME)
+
+
 def get_conn() -> sqlite3.Connection:
     conn = sqlite3.connect(DB_NAME)
     conn.row_factory = sqlite3.Row
@@ -50,6 +60,7 @@ def get_conn() -> sqlite3.Connection:
 
 
 def init_db() -> None:
+    ensure_db_file()
     conn = get_conn()
     cur = conn.cursor()
     cur.executescript("""
@@ -424,6 +435,8 @@ async def handle_state(message: Message):
 
 
 async def main():
+    if not TOKEN:
+        raise RuntimeError("BOT_TOKEN topilmadi! Railway Variables ga qo'shing.")
     init_db()
     bot = Bot(token=TOKEN)
     await dp.start_polling(bot)
